@@ -12,7 +12,7 @@ The platform integrates **real-time Federal Reserve (FRED) macroeconomic API inp
 - **Microsecond-Precision Benchmarking:** Real-time timing profiles comparing Horner's nested multiplication vs naive summation using `timeit` on the server and performance-counters in the browser.
 - **LCM Compounding Normaliser:** Normalises payment schedules using Least Common Multiples (LCM) to handle multiple fractional frequencies (annual, semi-annual, quarterly, monthly) under a single uniform compounding interval.
 - **Live Macroeconomic Integration:** Real-time connection to FRED API to pull benchmark US Treasury rates.
-- **Premium Dual-Mode Web Dashboard:** Responsive dark-themed dashboard served via **FastAPI** with an **automatic client-side browser sandbox fallback** (zero Python environment dependencies required to explore calculations, charts, and metrics).
+- **Premium Streamlit Dashboard:** A fully interactive, dark-themed glassmorphic Streamlit application (`bond.py`) serving as the primary interface — featuring live Plotly charts, scenario analysis, duration metrics, convexity, and a CSV export for cash-flow schedules.
 
 ---
 
@@ -55,21 +55,16 @@ Where $PV(CF_t) = CF_t \cdot x^t$. The system calculates this metrics alongside 
 ## 📂 Project Architecture
 
 ```
-daa/
-├── public/                 # Premium Single-Page Web Frontend
-│   ├── index.html          # Dashboard HTML structure
-│   ├── styles.css          # Sleek glassmorphic stylesheet
-│   └── app.js              # UI controller, ChartJS config, & JS calculation sandbox
-├── .env                    # Environment variables (FRED API keys)
-├── .gitignore              # Git ignore rules
-├── requirements.txt        # Python dependency manifest
-├── fred_client.py          # Resilient module fetching live GS10 yield
+bond-analytics/
+├── bond.py                 # ★ PRIMARY — Streamlit dashboard (Plotly charts, Scenario Analysis, Duration, Convexity)
+├── fred_client.py          # Resilient module fetching live GS10 yield from FRED API
 ├── normalizer.py           # Uniform sub-period LCM scheduling normaliser
 ├── horner_engine.py        # O(n) Horner vs O(n²) Naive pricing & timing module
-├── server.py               # FastAPI server script featuring standard library fallback
 ├── main.py                 # Terminal orchestrator script (Unicode-friendly)
 ├── validation_test.py      # Quick analytical test validating accuracy vs expected targets
-└── bond.py                 # Streamlit-based backup visual frontend
+├── .env                    # Environment variables (FRED API keys)
+├── .gitignore              # Git ignore rules
+└── requirements.txt        # Python dependency manifest
 ```
 
 ---
@@ -95,17 +90,22 @@ FRED_API=your_actual_fred_api_key_here
 
 ### Step 3: Choose Your Running Environment
 
-The platform is designed to scale dynamically depending on your preference.
-
-#### Option A: Premium Web Dashboard (Highly Recommended)
-Launch the unified server to host the visual dashboard:
+#### Option A: Streamlit Dashboard ⭐ (Recommended)
+Launch the full-featured interactive dashboard:
 ```bash
-python server.py
+streamlit run bond.py
 ```
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser.
-- **FastAPI Mode:** If `fastapi` and `uvicorn` are installed, the dashboard connects to the high-performance Python engine for calculations, timing measurements, and live FRED fetches.
-- **Client Sandbox Mode:** If running without dependencies installed, the script boots up Python's native `http.server`. The dashboard seamlessly redirects calculations to its high-precision browser-side JavaScript engine fallback.
-- **Offline Mode:** You can also simply double-click `public/index.html` to run the sandbox offline!
+Opens automatically in your browser at [http://localhost:8501](http://localhost:8501).
+
+**Dashboard Features:**
+- 🎨 Dark glassmorphic theme with interactive Plotly charts
+- 📐 6-metric KPI row: Price, Macaulay Duration, Modified Duration, Convexity, YTM, Periods
+- 🔭 Scenario Analysis table across ±50 / ±100 / ±200 bps yield shifts
+- ⚡ Algorithm benchmark: Horner vs Naive timing bar chart with op-count comparison
+- 📋 Full cash-flow schedule with cumulative PV and CSV export
+- 🔬 Expandable algorithm complexity explainer (Horner derivation + duration math)
+- 🌐 Monthly coupon frequency (annual / semi-annual / quarterly / monthly)
+- 🌍 Live FRED GS10 10-Year Treasury yield toggle
 
 #### Option B: Terminal Pipeline Orchestrator
 Execute the core bond valuation script in your terminal to see validation runs, cash-flow schedules, and algorithm speed comparison tables:
@@ -117,12 +117,6 @@ python main.py
 Run the automated test file to verify Horner's engine pricing accuracy against a 10Y Validation Bond:
 ```bash
 python validation_test.py
-```
-
-#### Option D: Streamlit Visual Application (Backup UI)
-To explore the original simple Streamlit sidebar interface:
-```bash
-streamlit run bond.py
 ```
 
 ---

@@ -67,7 +67,7 @@ def get_gs10_rate(
 
         rate_pct = float(raw_value)          # e.g. 4.25
         rate_dec = rate_pct / 100.0          # e.g. 0.0425
-        print(f"[fred_client] GS10 rate fetched: {rate_pct:.4f}% → {rate_dec:.6f}")
+        print(f"[fred_client] GS10 rate fetched: {rate_pct:.4f}% -> {rate_dec:.6f}")
         return rate_dec
 
     except requests.exceptions.ConnectionError:
@@ -82,6 +82,57 @@ def get_gs10_rate(
     return fallback
 
 
+def get_gs10_historical(
+    api_key: str = FRED_API_KEY,
+    limit: int = 250,
+) -> list:
+    """Fetch historical GS10 series observations from FRED API.
+
+    Returns a list of dicts: [{'date': 'YYYY-MM-DD', 'value': float}, ...]
+    sorted chronologically (ascending date).
+    Returns an empty list on failure.
+    """
+    if requests is None or not api_key:
+        print("[fred_client] WARNING: requests not installed or FRED_API key missing. Cannot fetch historical data.")
+        return []
+
+    params = {
+        "series_id": SERIES_ID,
+        "api_key": api_key,
+        "file_type": "json",
+        "sort_order": "desc",
+        "limit": limit,
+        "observation_start": "1900-01-01",
+    }
+
+    try:
+        response = requests.get(FRED_BASE_URL, params=params, timeout=10)
+        response.raise_for_status()
+
+        data = response.json()
+        observations = data.get("observations", [])
+
+        parsed = []
+        for obs in observations:
+            val_str = obs.get("value")
+            if val_str and val_str != ".":
+                try:
+                    parsed.append({
+                        "date": obs["date"],
+                        "value": float(val_str) / 100.0  # e.g. 4.25% -> 0.0425
+                    })
+                except ValueError:
+                    continue
+
+        parsed.sort(key=lambda x: x["date"])
+        print(f"[fred_client] Fetched {len(parsed)} historical GS10 observations.")
+        return parsed
+
+    except Exception as exc:
+        print(f"[fred_client] ERROR: Failed to fetch historical data: {exc}")
+        return []
+
+
 # ---------------------------------------------------------------------------
 # Standalone test
 # ---------------------------------------------------------------------------
@@ -89,3 +140,6 @@ def get_gs10_rate(
 if __name__ == "__main__":
     rate = get_gs10_rate()
     print(f"GS10 Rate: {rate:.4%}")
+    hist = get_gs10_historical(limit=5)
+    print(f"Latest 5 historical points: {hist}")
+

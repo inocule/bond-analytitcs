@@ -1,8 +1,9 @@
-fastapi>=0.100.0
-uvicorn>=0.20.0
-requests>=2.31.0
-python-dotenv>=1.0.0
+# Core Streamlit dashboard dependencies
 streamlit>=1.25.0
+plotly>=5.15.0
 numpy>=1.24.0
 pandas>=2.0.0
-matplotlib>=3.7.0
+
+# FRED API & environment
+requests>=2.31.0
+python-dotenv>=1.0.0
