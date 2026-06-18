@@ -6,7 +6,7 @@ The platform integrates **real-time Federal Reserve (FRED) macroeconomic API inp
 
 ---
 
-## 📈 Platform Features
+## Platform Features
 
 - **Linear-Time $\mathcal{O}(n)$ Pricing:** Implements Horner's Rule for nested polynomial evaluation, optimizing float multiplications and addition steps to a single-pass linear sweep.
 - **Microsecond-Precision Benchmarking:** Real-time timing profiles comparing Horner's nested multiplication vs naive summation using `timeit` on the server.
@@ -17,7 +17,7 @@ The platform integrates **real-time Federal Reserve (FRED) macroeconomic API inp
 
 ---
 
-## 🧮 Mathematical Engine & Algorithm Design
+## Mathematical Engine & Algorithm Design
 
 ### 1. Bond Pricing as a Polynomial Evaluation
 A standard coupon-bearing bond consists of a sequence of cash flows $CF_t$ discounted at a periodic interest rate $r$:
@@ -53,7 +53,7 @@ Where $PV(CF_t) = CF_t \cdot x^t$. The system calculates this metrics alongside 
 
 ---
 
-## 📂 Project Architecture
+## Project Architecture
 
 ```
 bond-analytics/
@@ -108,16 +108,16 @@ streamlit run bond.py
 Opens automatically in your browser at [http://localhost:8501](http://localhost:8501).
 
 **Dashboard Features:**
-- 🎨 **Fintech-Grade Dark Theme:** Clean dark UI styled using custom CSS and Google Fonts (*Inter* and *JetBrains Mono*) for terminal-grade density.
-- 📐 **Modular KPI Cards:** Top-level metrics bar displaying the primary bond price Hero widget, Macaulay Duration, Modified Duration (with live DV01 sensitivity), Convexity, YTM, and total periods count.
-- 🗂️ **Multi-Tab Workspace Navigation:**
+- **Fintech-Grade Dark Theme:** Clean dark UI styled using custom CSS and Google Fonts (*Inter* and *JetBrains Mono*) for terminal-grade density.
+- **Modular KPI Cards:** Top-level metrics bar displaying the primary bond price Hero widget, Macaulay Duration, Modified Duration (with live DV01 sensitivity), Convexity, YTM, and total periods count.
+- **Multi-Tab Workspace Navigation:**
   - **⬡ Overview:** High-level metrics, the interactive *Price-Yield curve* (mapping coupon, YTM, and par references), and the *GS10 historical yield chart* displaying the 10-Year Treasury rate trend.
   - **⬡ Cash Flows:** Shows an interactive *Nominal vs PV cash flow bar chart*, a detailed monospace schedule table, and a CSV export utility.
   - **⬡ Scenario Analysis:** Displays yield shift shock tables with Trade Impact gains/losses, a *2D Coupon × Yield Shift Heatmap Matrix*, and duration/convexity approximation analysis with error residuals.
   - **⬡ Performance Benchmarks:** Real-time timing stats comparing Horner O(n) vs Naive O(n²), with timing charts and LaTeX derivations.
-- 🎛️ **Hybrid Sidebar Inputs:** Dual slider + numeric inputs for responsive coupon rate and maturity period settings.
-- 🌐 **LCM Compilation:** Supports annual, semi-annual, quarterly, and monthly coupon payments normalized under a single uniform compounding interval.
-- 🌍 **FRED API Toggle:** Switch seamlessly between real-time macroeconomic Treasury yield inputs and manual yield settings.
+- **Hybrid Sidebar Inputs:** Dual slider + numeric inputs for responsive coupon rate and maturity period settings.
+- **LCM Compilation:** Supports annual, semi-annual, quarterly, and monthly coupon payments normalized under a single uniform compounding interval.
+- **FRED API Toggle:** Switch seamlessly between real-time macroeconomic Treasury yield inputs and manual yield settings.
 
 #### Option B: Terminal Pipeline Orchestrator
 Execute the core bond valuation script in your terminal to see validation runs, cash-flow schedules, and algorithm speed comparison tables:

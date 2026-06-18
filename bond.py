@@ -85,6 +85,72 @@ PRESETS = {
 }
 
 
+# ── Session State Initialization ──────────────────────────────────────────────
+if "preset_selection" not in st.session_state:
+    st.session_state.preset_selection = "Custom"
+if "face_value" not in st.session_state:
+    st.session_state.face_value = 1000.0
+if "coupon_slider" not in st.session_state:
+    st.session_state.coupon_slider = 5.0
+if "coupon_input" not in st.session_state:
+    st.session_state.coupon_input = 5.0
+if "ym_slider" not in st.session_state:
+    st.session_state.ym_slider = 10
+if "ym_input" not in st.session_state:
+    st.session_state.ym_input = 10
+if "frequency" not in st.session_state:
+    st.session_state.frequency = 2
+if "ytm_slider" not in st.session_state:
+    st.session_state.ytm_slider = 4.0
+if "ytm_input" not in st.session_state:
+    st.session_state.ytm_input = 4.0
+
+# ── State Callbacks ───────────────────────────────────────────────────────────
+def on_preset_change():
+    preset = PRESETS[st.session_state.preset_selection]
+    if preset is not None:
+        st.session_state.face_value = preset["face"]
+        st.session_state.coupon_slider = preset["coupon"]
+        st.session_state.coupon_input = preset["coupon"]
+        st.session_state.ym_slider = preset["years"]
+        st.session_state.ym_input = preset["years"]
+        st.session_state.frequency = preset["freq"]
+
+def on_face_change():
+    st.session_state.preset_selection = "Custom"
+
+def on_coupon_slider_change():
+    st.session_state.coupon_input = st.session_state.coupon_slider
+    st.session_state.preset_selection = "Custom"
+
+def on_coupon_input_change():
+    val = min(max(st.session_state.coupon_input, 0.5), 20.0)
+    st.session_state.coupon_input = val
+    st.session_state.coupon_slider = val
+    st.session_state.preset_selection = "Custom"
+
+def on_ym_slider_change():
+    st.session_state.ym_input = st.session_state.ym_slider
+    st.session_state.preset_selection = "Custom"
+
+def on_ym_input_change():
+    val = int(min(max(st.session_state.ym_input, 1), 30))
+    st.session_state.ym_input = val
+    st.session_state.ym_slider = val
+    st.session_state.preset_selection = "Custom"
+
+def on_frequency_change():
+    st.session_state.preset_selection = "Custom"
+
+def on_ytm_slider_change():
+    st.session_state.ytm_input = st.session_state.ytm_slider
+
+def on_ytm_input_change():
+    val = min(max(st.session_state.ytm_input, 0.1), 20.0)
+    st.session_state.ytm_input = val
+    st.session_state.ytm_slider = val
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 # SIDEBAR — Bond Parameters (Hybrid Controls)
 # ══════════════════════════════════════════════════════════════════════════════
@@ -106,19 +172,12 @@ with st.sidebar:
 
     # ── Quick Preset ──
     st.markdown("## Presets")
-    preset_name = st.selectbox(
+    st.selectbox(
         "Quick Preset",
         options=list(PRESETS.keys()),
-        index=0,
+        key="preset_selection",
+        on_change=on_preset_change,
         label_visibility="collapsed",
-    )
-
-    preset = PRESETS[preset_name]
-    default_face = preset["face"] if preset else 1_000.0
-    default_coupon = preset["coupon"] if preset else 5.0
-    default_years = preset["years"] if preset else 10
-    default_freq_idx = {1: 0, 2: 1, 4: 2, 12: 3}.get(
-        preset["freq"] if preset else 2, 1
     )
 
     st.markdown("## Parameters")
@@ -128,7 +187,8 @@ with st.sidebar:
         "Face Value (USD)",
         min_value=100.0,
         max_value=1_000_000.0,
-        value=default_face,
+        key="face_value",
+        on_change=on_face_change,
         step=100.0,
         format="%.2f",
     )
@@ -141,20 +201,22 @@ with st.sidebar:
     )
     cr_col1, cr_col2 = st.columns([2.5, 1])
     with cr_col1:
-        coupon_slider = st.slider(
+        st.slider(
             "coupon_s",
             min_value=0.5, max_value=20.0,
-            value=default_coupon, step=0.01,
+            step=0.01,
             key="coupon_slider",
+            on_change=on_coupon_slider_change,
             label_visibility="collapsed",
         )
     with cr_col2:
         coupon_pct = st.number_input(
             "coupon_n",
             min_value=0.5, max_value=20.0,
-            value=coupon_slider, step=0.01,
+            step=0.01,
             format="%.3f",
             key="coupon_input",
+            on_change=on_coupon_input_change,
             label_visibility="collapsed",
         )
     annual_coupon_rate = coupon_pct / 100.0
@@ -167,19 +229,21 @@ with st.sidebar:
     )
     ym_col1, ym_col2 = st.columns([2.5, 1])
     with ym_col1:
-        ym_slider = st.slider(
+        st.slider(
             "ym_s",
             min_value=1, max_value=30,
-            value=default_years, step=1,
+            step=1,
             key="ym_slider",
+            on_change=on_ym_slider_change,
             label_visibility="collapsed",
         )
     with ym_col2:
         years_to_maturity = st.number_input(
             "ym_n",
             min_value=1, max_value=30,
-            value=ym_slider, step=1,
+            step=1,
             key="ym_input",
+            on_change=on_ym_input_change,
             label_visibility="collapsed",
         )
 
@@ -188,7 +252,8 @@ with st.sidebar:
         "Coupon Frequency",
         options=[1, 2, 4, 12],
         format_func=lambda f: {1: "Annual", 2: "Semi", 4: "Qtr", 12: "Monthly"}[f],
-        index=default_freq_idx,
+        key="frequency",
+        on_change=on_frequency_change,
         horizontal=True,
     )
 
@@ -263,20 +328,22 @@ with col_controls:
             )
             ytm_col1, ytm_col2 = st.columns([2.5, 1])
             with ytm_col1:
-                ytm_slider = st.slider(
+                st.slider(
                     "ytm_s",
                     min_value=0.10, max_value=20.0,
-                    value=4.0, step=0.01,
+                    step=0.01,
                     key="ytm_slider",
+                    on_change=on_ytm_slider_change,
                     label_visibility="collapsed",
                 )
             with ytm_col2:
                 ytm_pct = st.number_input(
                     "ytm_n",
                     min_value=0.10, max_value=20.0,
-                    value=ytm_slider, step=0.01,
+                    step=0.01,
                     format="%.3f",
                     key="ytm_input",
+                    on_change=on_ytm_input_change,
                     label_visibility="collapsed",
                 )
             annual_yield = ytm_pct / 100.0
