@@ -48,54 +48,10 @@ def _lcm_of_list(values: List[int]) -> int:
 def build_cash_flows(
     face_value: float,
     annual_coupon_rate: float,
-    years_to_maturity: int,
+    years_to_maturity: float,
     frequency: int,
     annual_yield: float,
 ) -> Tuple[List[float], float]:
-    """Build a uniform per-period cash-flow series using LCM normalisation.
-
-    The LCM of the coupon frequency determines the number of compounding
-    sub-periods per year. Each period length is ``1 / lcm_freq`` years.
-
-    Parameters
-    ----------
-    face_value : float
-        Par / principal value of the bond (e.g. 1000.0).
-    annual_coupon_rate : float
-        Annual coupon rate as a decimal (e.g. 0.05 for 5 %).
-    years_to_maturity : int
-        Number of years until the bond matures.
-    frequency : int
-        Coupon payments per year:
-            1  = annual
-            2  = semi-annual
-            4  = quarterly
-    annual_yield : float
-        Required annual yield / market rate as a decimal (e.g. 0.04 for 4 %).
-
-    Returns
-    -------
-    cash_flows : List[float]
-        Sequence of cash flows CF_1, CF_2, …, CF_n.
-        The *last* element includes the face-value repayment.
-    r_period : float
-        Per-period discount rate corresponding to the LCM sub-period length.
-
-    Raises
-    ------
-    ValueError
-        If any parameter is out of an acceptable range.
-
-    Examples
-    --------
-    >>> cfs, r = build_cash_flows(1000, 0.05, 10, 1, 0.04)
-    >>> len(cfs)
-    10
-    >>> cfs[-1]   # last CF includes face-value
-    1050.0
-    >>> round(r, 6)
-    0.04
-    """
     # ------------------------------------------------------------------ #
     # Validation
     # ------------------------------------------------------------------ #
@@ -118,7 +74,13 @@ def build_cash_flows(
     lcm_freq: int = _lcm_of_list([frequency])
 
     periods_per_year: int = lcm_freq                        # e.g. 2 for semi-annual
-    total_periods: int    = years_to_maturity * periods_per_year
+    total_periods: int    = round(years_to_maturity * periods_per_year)
+
+    if total_periods < 1:
+        raise ValueError(
+            f"years_to_maturity={years_to_maturity} with frequency={frequency} "
+            f"produces 0 coupon periods. Increase years_to_maturity."
+        )
 
     # Coupon amount per actual payment divided across LCM sub-periods
     # If freq == lcm_freq, each sub-period gets exactly one coupon payment.
@@ -135,6 +97,7 @@ def build_cash_flows(
     # Final period: coupon + face value repayment
     cash_flows[-1] += face_value
 
+
     return cash_flows, r_period
 
 
@@ -143,17 +106,6 @@ def describe_cash_flows(
     r_period: float,
     frequency: int,
 ) -> None:
-    """Pretty-print the cash-flow schedule to stdout.
-
-    Parameters
-    ----------
-    cash_flows : List[float]
-        Output from :func:`build_cash_flows`.
-    r_period : float
-        Per-period discount rate.
-    frequency : int
-        Coupon frequency used to derive the period length label.
-    """
     period_label = {1: "Year", 2: "Half-Year", 4: "Quarter", 12: "Month"}.get(frequency, "Period")
     header = f"{'Period':>8}  {'Cash Flow':>12}  {'Discount Factor':>16}  {'PV':>12}"
     print(header)

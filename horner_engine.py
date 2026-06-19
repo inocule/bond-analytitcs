@@ -1,38 +1,4 @@
-"""
-horner_engine.py
-================
-Horner's-Rule Bond Pricing Engine
-
-Evaluates a bond's fair price from a cash-flow series using two methods:
-
-1. **Horner's Rule** (nested multiplication) — O(n), single linear pass.
-2. **Naive power-summation** — O(n²) baseline for benchmarking.
-
-The module also computes Macaulay duration, operation counts, and wall-clock
-timings via :mod:`timeit`.
-
-Horner's Rule derivation
-------------------------
-Let  x = 1 / (1 + r).  The price of a bond is:
-
-    P = CF_1 * x^1 + CF_2 * x^2 + ... + CF_n * x^n
-
-Factor out x:
-
-    P = x * (CF_1 + x * (CF_2 + x * (CF_3 + ... + x * CF_n)...))
-
-Evaluated right-to-left (reverse order) in a single pass:
-
-    acc = 0
-    for CF in reversed(cash_flows):
-        acc = acc * x + CF
-    P = acc * x
-
-Usage:
-    from horner_engine import price_bond
-    result = price_bond(cash_flows, r_period)
-    print(result)
-"""
+# horner_engine.py
 
 import timeit
 from dataclasses import dataclass, field
@@ -46,27 +12,6 @@ from typing import List
 @dataclass
 class PricingResult:
     """Full pricing report returned by :func:`price_bond`.
-
-    Attributes
-    ----------
-    price_horner : float
-        Bond price computed by Horner's Rule.
-    price_naive : float
-        Bond price computed by naive power summation.
-    macaulay_duration : float
-        Macaulay duration (in periods) based on Horner's Rule price.
-    ops_horner : int
-        Number of floating-point multiply-add operations (Horner's Rule).
-    ops_naive : int
-        Number of floating-point operations (naive method).
-    time_horner_us : float
-        Wall-clock time for Horner's Rule (microseconds, averaged over repeats).
-    time_naive_us : float
-        Wall-clock time for naive method (microseconds, averaged over repeats).
-    n_periods : int
-        Number of cash-flow periods.
-    r_period : float
-        Per-period discount rate used.
     """
     price_horner: float
     price_naive: float
@@ -223,14 +168,6 @@ def price_bond(
     -------
     PricingResult
         Dataclass containing price, duration, op counts, and timings.
-
-    Examples
-    --------
-    >>> from normalizer import build_cash_flows
-    >>> cfs, r = build_cash_flows(1000, 0.05, 10, 1, 0.04)
-    >>> result = price_bond(cfs, r)
-    >>> round(result.price_horner, 2)
-    1081.11
     """
     if not cash_flows:
         raise ValueError("cash_flows must be a non-empty list.")
@@ -247,7 +184,6 @@ def price_bond(
     duration = _macaulay_duration(cash_flows, x, price_h)
 
     # ---- timing via timeit -------------------------------------------------
-    # We must pass cash_flows and x as closures to avoid global-lookup overhead
     _cfs = cash_flows[:]   # local copy for timing
 
     time_h = timeit.timeit(

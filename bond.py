@@ -84,17 +84,28 @@ def fetch_gs10_historical(limit=250):
 # ── Bond Presets ──────────────────────────────────────────────────────────────
 PRESETS = {
     "Custom": None,
-    "US 10Y T-Note": {"face": 1000.0, "coupon": 4.25, "years": 10, "freq": 2},
-    "US 30Y T-Bond": {"face": 1000.0, "coupon": 4.50, "years": 30, "freq": 2},
-    "US 5Y T-Note":  {"face": 1000.0, "coupon": 4.00, "years": 5,  "freq": 2},
-    "Corp BBB 5Y":   {"face": 1000.0, "coupon": 5.75, "years": 5,  "freq": 2},
-    "Corp A 10Y":    {"face": 1000.0, "coupon": 5.00, "years": 10, "freq": 2},
+    "US 10Y T-Note": {"face": 1000.0, "coupon": 4.25, "years": 10.0, "freq": 2, "currency": "USD"},
+    "US 30Y T-Bond": {"face": 1000.0, "coupon": 4.50, "years": 30.0, "freq": 2, "currency": "USD"},
+    "US 5Y T-Note":  {"face": 1000.0, "coupon": 4.00, "years": 5.0,  "freq": 2, "currency": "USD"},
+    "Corp BBB 5Y":   {"face": 1000.0, "coupon": 5.75, "years": 5.0,  "freq": 2, "currency": "USD"},
+    "Corp A 10Y":    {"face": 1000.0, "coupon": 5.00, "years": 10.0, "freq": 2, "currency": "USD"},
+    # ── Philippine Government Securities (BSP, per-₱100 par convention) ──
+    "─── PH Benchmark Bonds ───": None,
+    "FXTN 07-65 (3.750%/2Y)":  {"face": 100.0, "coupon": 3.750, "years": 2.0,  "freq": 2, "currency": "PHP"},
+    "FXTN 10-73 (6.375%/9Y)":  {"face": 100.0, "coupon": 6.375, "years": 9.0,  "freq": 2, "currency": "PHP"},
+    "FXTN 07-71 (6.125%/4Y)":  {"face": 100.0, "coupon": 6.125, "years": 4.0,  "freq": 2, "currency": "PHP"},
+    "FXTN 07-71 (6.625%/7Y)":  {"face": 100.0, "coupon": 6.625, "years": 7.0,  "freq": 2, "currency": "PHP"},
+    "FXTN 20-20 (3.625%/7Y)":  {"face": 100.0, "coupon": 3.625, "years": 7.0,  "freq": 2, "currency": "PHP"},
+    "FXTN 20-27 (6.875%/18Y)": {"face": 100.0, "coupon": 6.875, "years": 18.0, "freq": 2, "currency": "PHP"},
+    "FXTN 25-12 (6.375%/23Y)": {"face": 100.0, "coupon": 6.375, "years": 23.0, "freq": 2, "currency": "PHP"},
 }
 
 
 # ── Session State Initialization ──────────────────────────────────────────────
 if "preset_selection" not in st.session_state:
     st.session_state.preset_selection = "Custom"
+if "currency" not in st.session_state:
+    st.session_state.currency = "USD"
 if "face_value" not in st.session_state:
     st.session_state.face_value = 1000.0
 if "coupon_slider" not in st.session_state:
@@ -102,9 +113,9 @@ if "coupon_slider" not in st.session_state:
 if "coupon_input" not in st.session_state:
     st.session_state.coupon_input = 5.0
 if "ym_slider" not in st.session_state:
-    st.session_state.ym_slider = 10
+    st.session_state.ym_slider = 10.0
 if "ym_input" not in st.session_state:
-    st.session_state.ym_input = 10
+    st.session_state.ym_input = 10.0
 if "frequency" not in st.session_state:
     st.session_state.frequency = 2
 if "ytm_slider" not in st.session_state:
@@ -116,15 +127,32 @@ if "ytm_input" not in st.session_state:
 def on_preset_change():
     preset = PRESETS[st.session_state.preset_selection]
     if preset is not None:
-        st.session_state.face_value = preset["face"]
+        st.session_state.face_value   = preset["face"]
         st.session_state.coupon_slider = preset["coupon"]
-        st.session_state.coupon_input = preset["coupon"]
-        st.session_state.ym_slider = preset["years"]
-        st.session_state.ym_input = preset["years"]
-        st.session_state.frequency = preset["freq"]
+        st.session_state.coupon_input  = preset["coupon"]
+        st.session_state.ym_slider     = float(preset["years"])
+        st.session_state.ym_input      = float(preset["years"])
+        st.session_state.frequency     = preset["freq"]
+        st.session_state.currency      = preset.get("currency", "USD")
+    else:
+        # Divider row selected — treat as Custom, no changes
+        st.session_state.preset_selection = "Custom"
 
 def on_face_change():
     st.session_state.preset_selection = "Custom"
+
+def on_currency_change():
+    st.session_state.preset_selection = "Custom"
+
+def on_bsp_mode_activate():
+    """BSP Mode: set face=100, currency=PHP, freq=Semi.
+
+    Note: preset_selection is NOT reset here — it is a widget-owned key
+    and cannot be written outside of its on_change callback.
+    """
+    st.session_state.face_value = 100.0
+    st.session_state.currency   = "PHP"
+    st.session_state.frequency  = 2
 
 def on_coupon_slider_change():
     st.session_state.coupon_input = st.session_state.coupon_slider
@@ -141,7 +169,9 @@ def on_ym_slider_change():
     st.session_state.preset_selection = "Custom"
 
 def on_ym_input_change():
-    val = int(min(max(st.session_state.ym_input, 1), 30))
+    val = min(max(float(st.session_state.ym_input), 0.5), 30.0)
+    # Snap to nearest 0.5-year step
+    val = round(val * 2) / 2
     st.session_state.ym_input = val
     st.session_state.ym_slider = val
     st.session_state.preset_selection = "Custom"
@@ -187,16 +217,58 @@ with st.sidebar:
         label_visibility="collapsed",
     )
 
+    # ── Currency + BSP Mode ──
+    st.markdown("## Currency")
+    cur_col1, cur_col2 = st.columns([1, 1])
+    with cur_col1:
+        _ccy_options = ["USD", "PHP"]
+        _ccy_selected = st.radio(
+            "Currency",
+            options=_ccy_options,
+            index=_ccy_options.index(st.session_state.currency),
+            horizontal=True,
+            label_visibility="collapsed",
+        )
+        # Sync return value → session state (no key= binding, so external writes are safe)
+        if _ccy_selected != st.session_state.currency:
+            st.session_state.currency = _ccy_selected
+            # Note: do NOT write st.session_state.preset_selection here —
+            # that key is owned by the selectbox widget above and cannot
+            # be set outside of its on_change callback.
+    with cur_col2:
+        if st.button(
+            "₱ BSP Mode",
+            help="Sets Face=₱100, Currency=PHP, Freq=Semi — matches BSP per-par quote convention",
+            use_container_width=True,
+        ):
+            on_bsp_mode_activate()
+            st.rerun()
+
+    # BSP Mode hint
+    if st.session_state.currency == "PHP" and abs(st.session_state.face_value - 100.0) < 0.01:
+        st.markdown(
+            '<div style="font-size:0.68rem; color:#38bdf8; background:#0f172a; '
+            'border:1px solid #1e3a5f; border-radius:4px; padding:5px 8px; margin-top:2px;">'
+            '₱ BSP Mode active — enter <strong>Ask Yield</strong> as YTM to match BSP table prices'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+
+
     st.markdown("## Parameters")
 
     # ── Face Value ──
+    _ccy = st.session_state.currency
+    _sym = "₱" if _ccy == "PHP" else "$"
+    _fv_label = f"Face Value ({_ccy})"
+    _fv_step  = 1.0  if _ccy == "PHP" else 100.0   # PHP bonds often use per-100 par
     face_value = st.number_input(
-        "Face Value (USD)",
-        min_value=100.0,
-        max_value=1_000_000.0,
+        _fv_label,
+        min_value=1.0,
+        max_value=10_000_000.0,
         key="face_value",
         on_change=on_face_change,
-        step=100.0,
+        step=_fv_step,
         format="%.2f",
     )
 
@@ -238,8 +310,8 @@ with st.sidebar:
     with ym_col1:
         st.slider(
             "ym_s",
-            min_value=1, max_value=30,
-            step=1,
+            min_value=0.5, max_value=30.0,
+            step=0.5,
             key="ym_slider",
             on_change=on_ym_slider_change,
             label_visibility="collapsed",
@@ -247,8 +319,9 @@ with st.sidebar:
     with ym_col2:
         years_to_maturity = st.number_input(
             "ym_n",
-            min_value=1, max_value=30,
-            step=1,
+            min_value=0.5, max_value=30.0,
+            step=0.5,
+            format="%.1f",
             key="ym_input",
             on_change=on_ym_input_change,
             label_visibility="collapsed",
@@ -289,9 +362,9 @@ with col_title:
         </div>
         <div style="color:{COLORS['text_muted']}; font-size:0.72rem; letter-spacing:0.02em; margin-top:3px;">
             Horner's Rule O(n) Engine &bull; FRED API Integration &bull;
-            {years_to_maturity}Y {coupon_pct:.2f}% {
-                {1:'Annual',2:'Semi-Annual',4:'Quarterly',12:'Monthly'}[frequency]
-            } &bull; FV ${face_value:,.0f}
+            {years_to_maturity}Y {coupon_pct:.2f}% {{
+                {{1:'Annual',2:'Semi-Annual',4:'Quarterly',12:'Monthly'}}[frequency]
+            }} &bull; FV {_sym}{face_value:,.0f} ({st.session_state.currency})
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -410,6 +483,8 @@ with tab_overview:
             premium=risk.premium,
             premium_pct=risk.premium_pct,
             classification=risk.classification,
+            currency_symbol=_sym,
+            face_value=face_value,
         )
 
     with kpi_2:
@@ -511,16 +586,17 @@ with tab_cashflow:
     # Download button
     rows_data = []
     total_pv = 0.0
+    _ccy_label = st.session_state.currency
     for t, cf in enumerate(cash_flows, 1):
         df_ = 1.0 / (1.0 + r_period) ** t
         pv = cf * df_
         total_pv += pv
         rows_data.append({
             freq_label: t,
-            "Cash Flow (USD)": round(cf, 4),
+            f"Cash Flow ({_ccy_label})": round(cf, 4),
             "Discount Factor": round(df_, 8),
-            "PV (USD)": round(pv, 4),
-            "Cumulative PV (USD)": round(total_pv, 4),
+            f"PV ({_ccy_label})": round(pv, 4),
+            f"Cumulative PV ({_ccy_label})": round(total_pv, 4),
         })
 
     cf_df = pd.DataFrame(rows_data)
@@ -528,9 +604,10 @@ with tab_cashflow:
     st.download_button(
         label="⤓ Download Cash Flow Schedule (CSV)",
         data=csv_bytes,
-        file_name=f"bond_cashflows_fv{int(face_value)}_c{coupon_pct}_y{years_to_maturity}yr.csv",
+        file_name=f"bond_cashflows_{_ccy_label}_fv{int(face_value)}_c{coupon_pct}_y{years_to_maturity}yr.csv",
         mime="text/csv",
     )
+
 
 
 # ── TAB 3: SCENARIO ANALYSIS ─────────────────────────────────────────────────
@@ -711,7 +788,7 @@ $$P = CF_1 x^1 + CF_2 x^2 + \dots + CF_n x^n$$
 
 ---
 
-### Horner's Rule — Nested Factorisation
+### Horner's Rule - Nested Factorisation
 
 Instead of computing each $x^t$ independently ($\mathcal{O}(n^2)$ total multiplications), we nest:
 

@@ -21,6 +21,8 @@ def render_hero_kpi(
     premium: float,
     premium_pct: float,
     classification: str,
+    currency_symbol: str = "$",
+    face_value: float = 1000.0,
 ) -> None:
     """Render the primary bond price as a hero KPI card.
 
@@ -34,6 +36,10 @@ def render_hero_kpi(
         Premium as percentage of face value.
     classification : str
         One of 'Premium', 'Discount', or 'Par'.
+    currency_symbol : str
+        Currency symbol to display (e.g. '$' or '₱').
+    face_value : float
+        Face value of the bond; used to show per-100-par price when face=100.
     """
     delta_class = "positive" if premium >= 0 else "negative"
     delta_sign = "+" if premium >= 0 else ""
@@ -42,14 +48,25 @@ def render_hero_kpi(
     # Direction arrow
     arrow = "▲" if premium > 0 else ("▼" if premium < 0 else "●")
 
+    # Per-₱100 par sub-label (shown when face value is 100 — BSP quote convention)
+    per_par_html = ""
+    if abs(face_value - 100.0) < 0.01:
+        per_par_html = (
+            f'<div style="font-family:\'JetBrains Mono\',monospace; font-size:0.70rem; '
+            f'color:#94a3b8; margin-top:3px; letter-spacing:0.02em;">'
+            f'Per-100 par: <span style="color:#e2e8f0; font-weight:600;">{price:.4f}</span>'
+            f'</div>'
+        )
+
     st.markdown(f"""
     <div class="hero-kpi">
         <div class="label">Bond Price</div>
-        <div class="value">${price:,.2f}</div>
+        <div class="value">{currency_symbol}{price:,.2f}</div>
         <div class="delta {delta_class}">
             {arrow} {delta_sign}{premium:,.2f} ({delta_sign}{premium_pct:.2f}%)
         </div>
         <div class="badge {badge_class}">{classification}</div>
+        {per_par_html}
     </div>
     """, unsafe_allow_html=True)
 
