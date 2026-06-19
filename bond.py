@@ -64,8 +64,15 @@ st.markdown(get_dashboard_css(), unsafe_allow_html=True)
 # ── Cached API Fetches ────────────────────────────────────────────────────────
 @st.cache_data(ttl=3600)
 def fetch_live_gs10_rate():
-    """Fetch and cache live GS10 yield from FRED API."""
-    return get_gs10_rate()
+    """Fetch and cache live GS10 yield from FRED API.
+
+    Returns (rate_decimal, fetched_at_utc_str) so the UI can show
+    when the data was last retrieved vs. served from cache.
+    """
+    import datetime
+    rate = get_gs10_rate()
+    fetched_at = datetime.datetime.utcnow().strftime("%H:%M UTC")
+    return rate, fetched_at
 
 
 @st.cache_data(ttl=3600)
@@ -297,7 +304,7 @@ with col_controls:
         with c_status:
             if use_live:
                 try:
-                    fetch_live_gs10_rate()
+                    _rate, _ts = fetch_live_gs10_rate()
                     render_status_badge(connected=True)
                 except Exception:
                     render_status_badge(connected=False)
@@ -306,13 +313,15 @@ with col_controls:
 
         if use_live:
             try:
-                live_ytm = fetch_live_gs10_rate()
+                live_ytm, fetched_at = fetch_live_gs10_rate()
                 annual_yield = live_ytm
                 ytm_pct = live_ytm * 100
                 st.markdown(
                     f'<div style="font-family:\'JetBrains Mono\',monospace; font-size:0.82rem; '
                     f'color:{COLORS["positive"]}; margin-top:4px;">'
-                    f'FRED GS10 Rate: <strong>{live_ytm:.4%}</strong></div>',
+                    f'FRED GS10 Rate: <strong>{live_ytm:.4%}</strong>'
+                    f'<span style="color:{COLORS["text_muted"]}; font-size:0.70rem; margin-left:8px;">'
+                    f'fetched {fetched_at} &bull; cached 1h</span></div>',
                     unsafe_allow_html=True,
                 )
             except Exception:
@@ -452,9 +461,14 @@ with tab_overview:
         st.plotly_chart(fig_py, use_container_width=True)
 
     with chart_right:
-        historical_obs = fetch_gs10_historical(limit=250)
+        # Fetch enough monthly obs to cover the bond's full maturity window
+        # (GS10 is monthly: 12 obs/yr). Add a 6-month buffer.
+        hist_limit = max(36, years_to_maturity * 12 + 6)
+        historical_obs = fetch_gs10_historical(limit=hist_limit)
         if historical_obs:
-            fig_hist = create_historical_yield_chart(historical_obs, annual_yield)
+            fig_hist = create_historical_yield_chart(
+                historical_obs, annual_yield, years_to_maturity=years_to_maturity
+            )
             st.plotly_chart(fig_hist, use_container_width=True)
         else:
             st.info("Historical GS10 data unavailable — FRED API key not configured or offline.")
@@ -467,7 +481,7 @@ with tab_cashflow:
     cf_chart_col, cf_table_col = st.columns([1.2, 1])
 
     with cf_chart_col:
-        fig_cf = create_cashflow_chart(cash_flows, r_period)
+        fig_cf = create_cashflow_chart(cash_flows, r_period, frequency=frequency, years_to_maturity=years_to_maturity)
         st.plotly_chart(fig_cf, use_container_width=True)
 
     with cf_table_col:

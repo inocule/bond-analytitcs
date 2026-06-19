@@ -124,18 +124,32 @@ def create_price_yield_curve(
 def create_historical_yield_chart(
     historical_data: list[dict],
     annual_yield: float,
+    years_to_maturity: int = 10,
 ) -> go.Figure:
     """Create historical GS10 yield trend chart.
+
+    The chart window is trimmed to the trailing N years matching the bond's
+    years_to_maturity, so a 10Y bond shows the last 10Y of yield history,
+    a 30Y bond shows 30Y, etc.
 
     Parameters
     ----------
     historical_data : list[dict]
-        Each dict has 'date' and 'value' (decimal rate).
+        Each dict has 'date' (YYYY-MM-DD str) and 'value' (decimal rate).
+        Should already be sorted ascending.
     annual_yield : float
         Current selected yield for reference line.
+    years_to_maturity : int
+        Bond maturity — used to determine the lookback window.
     """
+    import datetime
     c = COLORS
     df = pd.DataFrame(historical_data)
+    df["date"] = pd.to_datetime(df["date"])
+
+    # Trim to trailing N years to match the bond's maturity window
+    cutoff = df["date"].max() - pd.DateOffset(years=years_to_maturity)
+    df = df[df["date"] >= cutoff].copy()
 
     fig = go.Figure()
     fig.add_trace(go.Scatter(
@@ -145,7 +159,7 @@ def create_historical_yield_chart(
         line=dict(color=c["primary_light"], width=1.8),
         fill="tozeroy",
         fillcolor="rgba(99,102,241,0.06)",
-        hovertemplate="Date: %{x}<br>Yield: %{y:.2f}%<extra></extra>",
+        hovertemplate="Date: %{x|%b %Y}<br>Yield: %{y:.2f}%<extra></extra>",
     ))
 
     fig.add_hline(
@@ -160,7 +174,13 @@ def create_historical_yield_chart(
         annotation_borderpad=3,
     )
 
-    _apply_layout(fig, title="10Y Treasury Yield (GS10)", x_title="", y_title="Yield (%)", height=310)
+    _apply_layout(
+        fig,
+        title=f"10Y Treasury Yield — {years_to_maturity}Y Lookback (GS10)",
+        x_title="",
+        y_title="Yield (%)",
+        height=310,
+    )
     fig.update_layout(showlegend=False)
     return fig
 
@@ -168,29 +188,62 @@ def create_historical_yield_chart(
 def create_cashflow_chart(
     cash_flows: list[float],
     r_period: float,
+    frequency: int = 2,
+    years_to_maturity: int = 10,
 ) -> go.Figure:
-    """Create a grouped bar chart of nominal vs present value cash flows."""
+    """Create a grouped bar chart of nominal vs present value cash flows.
+
+    The x-axis is expressed in years. Vertical milestone lines are drawn at
+    10Y, 20Y, and 30Y boundaries whenever the bond's maturity reaches them.
+    """
     c = COLORS
     n = len(cash_flows)
-    periods = list(range(1, n + 1))
+    # Convert period index → year (e.g. semi-annual period 2 = year 1.0)
+    year_labels = [t / frequency for t in range(1, n + 1)]
     x_factor = 1.0 / (1.0 + r_period)
     pvs = [cf * (x_factor ** t) for t, cf in enumerate(cash_flows, 1)]
 
     fig = go.Figure()
     fig.add_trace(go.Bar(
-        x=periods, y=cash_flows, name="Nominal",
+        x=year_labels, y=cash_flows, name="Nominal",
         marker_color="rgba(99,102,241,0.7)",
         marker_line=dict(color=c["primary"], width=1),
-        hovertemplate="Period %{x}<br>Nominal: $%{y:,.2f}<extra></extra>",
+        hovertemplate="Year %{x:.2f}<br>Nominal: $%{y:,.2f}<extra></extra>",
     ))
     fig.add_trace(go.Bar(
-        x=periods, y=pvs, name="Present Value",
+        x=year_labels, y=pvs, name="Present Value",
         marker_color="rgba(129,140,248,0.45)",
         marker_line=dict(color=c["primary_light"], width=1),
-        hovertemplate="Period %{x}<br>PV: $%{y:,.2f}<extra></extra>",
+        hovertemplate="Year %{x:.2f}<br>PV: $%{y:,.2f}<extra></extra>",
     ))
 
-    _apply_layout(fig, title="Cash Flows (Nominal vs PV)", x_title="Period", y_title="Amount (USD)", height=300)
+    # Add milestone reference lines at 10Y / 20Y / 30Y as applicable
+    milestone_colors = {
+        10: ("rgba(245,158,11,0.55)", "rgba(245,158,11,0.25)", c["warning"]),
+        20: ("rgba(99,102,241,0.55)", "rgba(99,102,241,0.25)", c["primary_light"]),
+        30: ("rgba(239,68,68,0.55)", "rgba(239,68,68,0.25)", c["negative"]),
+    }
+    for milestone_yr, (line_color, border_color, font_color) in milestone_colors.items():
+        if years_to_maturity >= milestone_yr:
+            fig.add_vline(
+                x=milestone_yr,
+                line=dict(color=line_color, dash="dot", width=1.5),
+                annotation_text=f"{milestone_yr}Y",
+                annotation_font=dict(color=font_color, size=10, family="JetBrains Mono"),
+                annotation_position="top right",
+                annotation_bgcolor="rgba(6,9,16,0.85)",
+                annotation_bordercolor=border_color,
+                annotation_borderwidth=1,
+                annotation_borderpad=3,
+            )
+
+    _apply_layout(
+        fig,
+        title=f"Cash Flows (Nominal vs PV) — {years_to_maturity}Y Bond",
+        x_title="Year",
+        y_title="Amount (USD)",
+        height=300,
+    )
     fig.update_layout(barmode="group", showlegend=True)
     return fig
 
